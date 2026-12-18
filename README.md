@@ -6,7 +6,7 @@
 
 ## 播放
 
-[下载 MP4 成片或单文件离线播放器](https://github.com/carry-yu-0239/hikoutei/releases/tag/v1.0.0)。
+[下载 MP4 成片和单文件离线播放器](downloads/)。MP4 通过 Git LFS 保存。在 GitHub 的文件页面可点击 Download 下载。
 
 解压后用新版 Chrome 或 Edge 打开 `index.html`，点击中央播放键。另附的单文件版 `Hikoutei.html` 已内嵌音乐、字体、绘景和控制数据，可独立保存。两种播放方式都不依赖外部服务。
 

@@ -2,5 +2,7 @@ node_modules/
 frames/
 render-*/
 *.mp4
+!downloads/*.mp4
 Hikoutei.html
+!downloads/Hikoutei.html
 __pycache__/
