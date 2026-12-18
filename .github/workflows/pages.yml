@@ -1,0 +1,56 @@
+name: Deploy Hikoutei to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - downloads/Hikoutei.html
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hikoutei-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the standalone player
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: /downloads/Hikoutei.html
+          sparse-checkout-cone-mode: false
+      - name: Prepare the Pages root
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          test -s downloads/Hikoutei.html
+          grep -qi '<html' downloads/Hikoutei.html
+          cp downloads/Hikoutei.html _site/index.html
+          cmp downloads/Hikoutei.html _site/index.html
+      - name: Upload the site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the player
+        id: deployment
+        uses: actions/deploy-pages@v4
