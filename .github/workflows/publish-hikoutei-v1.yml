@@ -1,0 +1,57 @@
+name: Publish Hikoutei v1.0.0
+on:
+  push:
+    branches: [publish/hikoutei-v1-0-0]
+permissions:
+  contents: write
+concurrency:
+  group: hikoutei-v1-0-0
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: carry-yu-0239/hikoutei
+      BASE: 080c230fc8d06921629b56add989940db1bdad8f
+    steps:
+      - name: Download and verify the existing deliverables
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          cd assets
+          m="https://media.githubusercontent.com/media/$GH_REPO/$BASE/downloads"
+          r="https://raw.githubusercontent.com/$GH_REPO/$BASE/downloads"
+          curl -fLsS --retry 2 --connect-timeout 20 --max-time 600 "$m/Hikoutei-HQ.mp4" -o Hikoutei-HQ.mp4
+          curl -fLsS --retry 2 --connect-timeout 20 --max-time 600 "$m/Hikoutei.mp4" -o Hikoutei.mp4
+          printf '%s  %s\n' 97dfbacdbb5c342bfa326e60d004958a92b7b1335f17f91dffd591293e8d47a3 Hikoutei-HQ.mp4 90713ec2a76a7d372952b8964836fa497af689b2ffd779cd8906a5a9275858de Hikoutei.mp4 | sha256sum --strict -c -
+          curl -fLsS --retry 2 --connect-timeout 20 --max-time 120 "$r/Hikoutei.html" -o Hikoutei.html
+          html_sha=$(gh api "repos/$GH_REPO/contents/downloads/Hikoutei.html?ref=$BASE" -H 'Accept: application/vnd.github.object+json' --jq '.sha')
+          test -n "$html_sha"
+          test "$(git hash-object Hikoutei.html)" = "$html_sha"
+          grep -qi '<html' Hikoutei.html
+          sha256sum Hikoutei-HQ.mp4 Hikoutei.mp4 Hikoutei.html > SHA256SUMS.txt
+      - name: Publish with all assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd assets
+          tag=v1.0.0
+          cat > /tmp/hikoutei-notes <<'NOTES'
+          - `Hikoutei-HQ.mp4`：高码率成片
+          - `Hikoutei.mp4`：轻量成片
+          - `Hikoutei.html`：单文件离线播放器，下载后用 Chrome 或 Edge 打开
+          - `SHA256SUMS.txt`：文件校验值
+          
+          画面含闪光和快速旋转。配乐为 King Gnu《飛行艇》，词曲为常田大希，歌曲、歌词及录音权利归各权利人。本项目为非官方动画；署名和发布不构成对第三方素材的授权。
+          NOTES
+          gh release create "$tag" --draft --target "$BASE" --title '飛行艇 ｜ 第十三响' --notes-file /tmp/hikoutei-notes
+          for f in Hikoutei-HQ.mp4 Hikoutei.mp4 Hikoutei.html SHA256SUMS.txt; do
+            gh release upload "$tag" "$f"
+          done
+          gh release view "$tag" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' | LC_ALL=C sort > /tmp/hikoutei-remote
+          ls -1 | LC_ALL=C sort > /tmp/hikoutei-local
+          diff /tmp/hikoutei-local /tmp/hikoutei-remote
+          gh release edit "$tag" --draft=false
