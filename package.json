@@ -1,0 +1,12 @@
+{
+  "name": "hikoutei-the-thirteenth-hour",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An audio-driven, time-seekable Canvas 2D music film",
+  "scripts": {
+    "export": "python3 tools/export.py",
+    "offline": "python3 tools/offline.py"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@napi-rs/canvas": "0.1.100" }
+}

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03060d">
+<title>飛行艇 · King Gnu ｜ 第十三時</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;color:#fffbea;background:#03060d}
+body{font-family:system-ui,"Noto Sans CJK SC",sans-serif;display:grid;place-items:center}
+main{width:min(100vw,177.77778vh);aspect-ratio:16/9;position:relative;isolation:isolate;background:#02040a;user-select:none;touch-action:manipulation}
+canvas{width:100%;height:100%;display:block;cursor:pointer}
+button{background:none;color:inherit;font:inherit;cursor:pointer;border:0;padding:7px;display:grid;place-items:center;min-width:32px;min-height:34px}
+button:hover{color:#ffc665}button:focus-visible,input:focus-visible{outline:2px solid #ffc555;outline-offset:3px}
+svg{width:21px;height:21px;fill:currentColor}
+#gate{position:absolute;inset:0;display:grid;place-content:center;align-items:center;background:radial-gradient(ellipse at center,#06112110,#00041082);transition:opacity .28s}
+#start{width:clamp(56px,6.6vw,94px);aspect-ratio:1;margin:auto;border-radius:50%;background:#050f1dad;border:1px solid #fff1c7;box-shadow:0 0 0 4px #08132466,0 0 0 5px #fff1c799;transition:.2s}
+#start svg{width:50%;height:50%;margin-left:6%}#start:hover{transform:scale(1.08);background:#080d20e6}
+#tag{position:absolute;left:4.4%;bottom:8.5%;text-shadow:0 2px 9px #000;pointer-events:none}
+h1{font-family:Mincho,serif;font-weight:700;letter-spacing:.08em;line-height:1.2;font-size:min(7.1vw,12.5vh);margin:0 0 .18em}
+#tag span{font:600 min(1.18vw,2.1vh) system-ui;letter-spacing:.54em;padding-left:.4em}
+#bar{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:clamp(3px,1vw,21px);font-size:13px;padding:24px 2.3% 9px;background:linear-gradient(transparent,#02040ae3);transition:opacity .26s}
+#pos{appearance:none;min-width:10px;margin:0;flex:1;height:3px;background:linear-gradient(90deg,#ffb833 var(--p,0%),#fff6 var(--p,0%));border-radius:5px;cursor:pointer}
+#pos::-webkit-slider-thumb{appearance:none;width:11px;height:11px;background:#fffcea;border-radius:50%}
+#clock{font:12px ui-monospace,monospace;color:#fff7dd}
+#cc{font-size:14px;font-weight:bold;position:relative}
+#cc[aria-pressed=true]::after{content:"";height:2px;width:18px;background:#ffb433;position:absolute;bottom:1px}
+#film[data-hide] #bar,#film[data-started] #gate,#film:not([data-started]) #bar{opacity:0;visibility:hidden;pointer-events:none}
+#film[data-hide] canvas{cursor:none}
+[hidden]{display:none!important}
+#message{color:#ffedbe;font-size:14px;letter-spacing:.1em;text-align:center;padding:1em;max-width:70vw}
+main:fullscreen{width:100vw;height:100vh;background:#000}
+main:fullscreen canvas{object-fit:contain}
+@media(max-height:520px){#bar{padding:11px 1.6% 2px}#clock{font-size:10px}button{min-width:26px;padding:4px}svg{width:18px;height:18px}}
+</style>
+</head>
+<body>
+<main id="film" aria-label="飛行艇 动画短片">
+<canvas id="screen" width="1280" height="720" aria-label="红围巾白兔和机械飞鱼的故事"></canvas>
+<audio id="song" src="assets/song.mp3" preload="auto"></audio>
+<section id="gate">
+<div id="tag"><h1>飛行艇</h1><span>KING GNU</span></div>
+<button id="start" aria-label="开始播放" hidden><svg viewBox="0 0 24 24"><path d="M5 2l17 10L5 22Z"/></svg></button>
+<div id="message">正在载入画面…</div>
+</section>
+<div id="bar">
+<button id="toggle" title="播放或暂停 · 空格" aria-label="播放或暂停"><svg viewBox="0 0 24 24"><path id="state" d="M5 2l17 10L5 22Z"/></svg></button>
+<input type="range" id="pos" aria-label="播放进度" min="0" max="260.89333" step="0.01" value="0">
+<span id="clock">0:00 / 4:21</span>
+<button id="cc" aria-label="日文歌词" aria-pressed="true" title="开关日文歌词 · C">詞</button>
+<button id="expand" title="全屏 · F" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg></button>
+</div>
+</main>
+<script src="score.js"></script>
+<script src="lyrics.js"></script>
+<script src="film.js"></script>
+<script>
+(async()=>{
+const $=s=>document.getElementById(s), audio=$('song'), page=$('film'),canvas=$('screen'),pos=$('pos')
+const make=(w,h)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c}
+let font="Mincho",assets={},playing=false,sub=true,hide,raf,req=0,steps=0,interval=0,stamp=0
+try{
+await Promise.all([['sky','assets/sky.png'],['depths','assets/depths.png'],['city','assets/city.png']].map(async([key,url])=>{
+ const im=new Image();im.src=url;await im.decode();assets[key]=im
+}))
+try{document.fonts.add(await new FontFace('Mincho','url("assets/Mincho.otf")',{weight:'700'}).load())}catch{font='serif'}
+const draw=createFilm(canvas,assets,make,font)
+const secs=t=>Math.floor(t/60)+':'+('0'+Math.floor(t%60)).slice(-2)
+function paint(){
+ let t=audio.currentTime
+ draw(t,sub)
+ pos.value=t;pos.style.setProperty('--p',(100*t/musicData.duration)+'%')
+ $('clock').textContent=secs(t)+' / 4:21'
+}
+function loop(now){
+ if(!playing)return
+ if(!stamp||now-stamp>=30){
+  if(stamp){interval+=Math.min(150,now-stamp);steps++}
+  stamp=now
+  if(steps>55){
+   if(interval/steps>49&&canvas.width>768){canvas.width=canvas.width===1280?960:768;canvas.height=canvas.width*9/16}
+   interval=steps=0
+  }
+  paint()
+ }
+ raf=requestAnimationFrame(loop)
+}
+function show(){
+ clearTimeout(hide);delete page.dataset.hide
+ if(playing)hide=setTimeout(()=>page.dataset.hide='',1950)
+}
+function play(){
+ if(!audio.paused){audio.pause();return}
+ if(audio.ended)audio.currentTime=0
+ audio.play().catch(fail)
+}
+function fail(err){delete page.dataset.started;$('message').hidden=false;$('message').textContent='播放失败。请用新版 Chrome 或 Edge 打开完整文件。';console.error(err)}
+function captions(){
+ sub=!sub;$('cc').setAttribute('aria-pressed',String(sub));if(!playing)paint()
+}
+function expand(){
+ if(document.fullscreenElement)document.exitFullscreen()
+ else if(page.requestFullscreen)page.requestFullscreen().catch(()=>{})
+}
+audio.onplay=()=>{
+ page.dataset.started='';playing=true;show();stamp=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)
+ $('state').setAttribute('d','M5 3h5v18H5zm9 0h5v18h-5z')
+}
+audio.onpause=()=>{playing=false;cancelAnimationFrame(raf);show();$('state').setAttribute('d','M5 2l17 10L5 22Z')}
+audio.onended=()=>{delete page.dataset.started;draw(201.18,false)}
+audio.onseeked=()=>{if(!playing)paint()}
+pos.oninput=()=>{audio.currentTime=Number(pos.value);show();if(!playing){cancelAnimationFrame(req);req=requestAnimationFrame(paint)}}
+canvas.onclick=$('toggle').onclick=$('start').onclick=play
+$('cc').onclick=captions;$('expand').onclick=expand
+if(!page.requestFullscreen)$('expand').hidden=true
+page.onpointermove=page.onpointerdown=page.onfocusin=show
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return
+ const k=e.key.toLowerCase()
+ if(k===' '||k==='k'){e.preventDefault();play()}
+ else if(k==='f')expand()
+ else if(k==='c')captions()
+ else if(k==='arrowright'||k==='arrowleft'){e.preventDefault();if(page.hasAttribute('data-started'))audio.currentTime=Math.max(0,Math.min(musicData.duration,audio.currentTime+(k==='arrowright'?5:-5)))}
+ else return
+ show()
+})
+draw(201.18,false);$('message').hidden=true;$('start').hidden=false
+}catch(err){$('message').textContent='未能载入绘景。请把整个项目解压后再打开。';console.error(err)}
+})()
+</script>
+</body></html>
